@@ -81,6 +81,8 @@ installer at a time; concurrent installs are not supported.
 
 ## Skills
 
+- [continuous-security-report](skills/continuous-security-report/SKILL.md) helps maintainers follow a disclosure from the affected feature through observed impact and remediation. Includes a report template and packaging guidance.
+- [plain-prose](skills/plain-prose/SKILL.md) keeps Markdown useful and cuts decorative formatting.
 - [security-campaign](skills/security-campaign/SKILL.md): five instructions for sustained vulnerability research, reproducible evidence, useful handoffs, and cleanup.
 
 ## Add a skill

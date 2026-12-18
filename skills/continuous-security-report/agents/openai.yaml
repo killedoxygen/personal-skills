@@ -1,0 +1,4 @@
+interface:
+  display_name: "Continuous Security Report"
+  short_description: "Write security reports as one connected technical narrative"
+  default_prompt: "Rewrite this vulnerability report using the continuous security disclosure narrative standard."

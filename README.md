@@ -1,6 +1,12 @@
 # Personal skills
 
-Small, practical skills for Codex. Each skill lives under `skills/<name>/SKILL.md`.
+Portable skills for agents that read `SKILL.md` files. Each skill lives under
+`skills/<name>/` alongside any templates and references it uses.
+
+The installer copies skills into `~/.agents/skills` by default
+(`%USERPROFILE%\.agents\skills` on Windows). Agents that scan this shared
+directory can use the same installation. For other locations, use
+[`--skills-dir`](#choose-a-skills-directory).
 
 ## Requirements
 
@@ -10,10 +16,6 @@ Small, practical skills for Codex. Each skill lives under `skills/<name>/SKILL.m
   - macOS: `xcode-select --install` provides `git` and `python3`, or use Homebrew.
   - Windows: `winget install Git.Git Python.Python.3.12`, then open a new terminal.
     Native Windows, WSL and Git Bash are all supported.
-
-The installer copies each skill into `$CODEX_HOME/skills`, which defaults to
-`~/.codex/skills` (`%USERPROFILE%\.codex\skills` on Windows). Set `CODEX_HOME`
-first if you use a different Codex home.
 
 ## Install on a fresh machine
 
@@ -31,8 +33,20 @@ git clone https://github.com/killedoxygen/personal-skills.git "$env:LOCALAPPDATA
 py -3 "$env:LOCALAPPDATA\personal-skills\install.py"
 ```
 
-If the `py` launcher is missing, use `python` instead. Start a new Codex session
-afterwards to load the skills. Use `--dry-run` to see what would change first.
+If the `py` launcher is missing, use `python` instead. Add `--dry-run` to preview
+changes. Reload skills or restart your agent if needed.
+
+## Choose a skills directory
+
+Pass the exact directory your agent scans. For example, from the clone, run
+`python3 install.py --skills-dir /path/to/skills` or
+`py -3 install.py --skills-dir 'C:\path to\skills'` in PowerShell.
+Each skill goes directly under that directory as `<name>/SKILL.md`.
+Relative paths resolve from your current working directory.
+
+Earlier versions used `$CODEX_HOME/skills` or `~/.codex/skills`. Existing copies
+stay where they are. To keep updating them, pass that directory explicitly on
+each run. The installer ignores `CODEX_HOME`.
 
 ## Update
 
@@ -51,11 +65,10 @@ py -3 "$env:LOCALAPPDATA\personal-skills\install.py"
 ```
 
 Installed skills are copies, so rerun the installer after every pull (or after
-editing a skill in the clone). Rerunning is always safe: unchanged skills are
-left alone, skills this installer copied earlier are updated, and new skills are
-added. Installs made by the older symlink-based `install.sh` are converted to
-copies automatically. `bash install.sh` still works on Linux and macOS; it runs
-`install.py`.
+editing a skill in the clone). Repeat `--skills-dir` if you chose a custom path.
+The installer skips unchanged skills, updates its own unmodified copies and
+adds new skills. It converts legacy links to this checkout into copies in
+the selected directory. On Linux and macOS, `bash install.sh` runs `install.py`.
 
 ## Conflicts and backups
 
@@ -68,10 +81,10 @@ replace them:
 python3 install.py --replace      # Windows: py -3 install.py --replace
 ```
 
-Each replaced entry is first renamed aside, then preserved under
-`$CODEX_HOME/skill-backups/personal-skills-<date>-<id>/`. If moving it into the
-backup directory fails, the error names the retained old entry. Restore a backup
-by moving it back into `$CODEX_HOME/skills`.
+Backups go in a `skill-backups` directory beside the selected skills directory.
+The default location is `~/.agents/skill-backups/personal-skills-<date>-<id>/`.
+To restore a backup, move the replacement aside and move the saved entry back
+into the skills directory.
 
 All skills are validated and copied to a temporary directory before any installed
 skill is touched. Each skill is swapped in with a rename, with rollback attempted
@@ -95,7 +108,8 @@ matter before changing anything.
 
 ## Uninstall
 
-Delete `$CODEX_HOME/skills/<name>` for the skill you want to remove. Each copy
+Remove the skill directory from the selected location (by default,
+`~/.agents/skills/<name>`). Each copy
 contains a `.personal-skills.json` file that records its source and content hash,
 which the installer uses to recognise its own unmodified copies.
 

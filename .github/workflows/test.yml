@@ -28,16 +28,16 @@ jobs:
       - name: Install twice into a path with spaces
         shell: bash
         env:
-          CODEX_HOME: ${{ runner.temp }}/codex home
+          SKILLS_DIR: ${{ runner.temp }}/agent skills
         run: |
-          python install.py
-          python install.py | grep "Already up to date: security-campaign"
-          python -c "import filecmp, os, sys; sys.exit(not filecmp.cmp('skills/security-campaign/SKILL.md', os.path.join(os.environ['CODEX_HOME'], 'skills', 'security-campaign', 'SKILL.md'), shallow=False))"
+          python install.py --skills-dir "$SKILLS_DIR"
+          python install.py --skills-dir "$SKILLS_DIR" | grep "Already up to date: security-campaign"
+          python -c "import filecmp, os, sys; sys.exit(not filecmp.cmp('skills/security-campaign/SKILL.md', os.path.join(os.environ['SKILLS_DIR'], 'security-campaign', 'SKILL.md'), shallow=False))"
       - name: Native PowerShell install
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:CODEX_HOME = Join-Path $env:RUNNER_TEMP 'pwsh codex home'
-          python install.py
+          $env:SKILLS_DIR = Join-Path $env:RUNNER_TEMP 'pwsh agent skills'
+          python install.py --skills-dir $env:SKILLS_DIR
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path (Join-Path $env:CODEX_HOME 'skills\security-campaign\SKILL.md'))) { exit 1 }
+          if (-not (Test-Path (Join-Path $env:SKILLS_DIR 'security-campaign\SKILL.md'))) { exit 1 }

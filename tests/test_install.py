@@ -1,7 +1,7 @@
 """End-to-end tests for install.py. Run: python -m unittest discover -s tests -v
 
 Each test copies the installer into a temporary "repo" whose path contains
-spaces, then runs it as a subprocess against a temporary CODEX_HOME.
+spaces, then runs it as a subprocess against a temporary user profile.
 """
 
 import json
@@ -42,7 +42,7 @@ class InstallerTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="skills test ")
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.repo = os.path.join(self.tmp, "my repo")
-        self.home = os.path.join(self.tmp, "codex home")
+        self.home = os.path.join(self.tmp, ".agents")
         os.makedirs(self.repo)
         shutil.copy2(os.path.join(ROOT, "install.py"), self.repo)
         shutil.copy2(os.path.join(ROOT, "install.sh"), self.repo)
@@ -56,7 +56,7 @@ class InstallerTest(unittest.TestCase):
         return os.path.join(self.home, "skills", name, *parts)
 
     def run_installer(self, *args, env=None, command=None):
-        environment = dict(os.environ, CODEX_HOME=self.home, PYTHONIOENCODING="utf-8")
+        environment = dict(os.environ, HOME=self.tmp, USERPROFILE=self.tmp, PYTHONIOENCODING="utf-8")
         environment.update(env or {})
         command = command or [sys.executable, os.path.join(self.repo, "install.py")]
         return subprocess.run(command + list(args), env=environment, cwd=self.tmp,
@@ -172,20 +172,42 @@ class InstallerTest(unittest.TestCase):
             handle.write(text)
         self.assert_ok(self.run_installer())
 
-    def test_default_home_is_dot_codex_in_user_home(self):
-        user = os.path.join(self.tmp, "user home")
-        os.makedirs(user)
-        env = {"CODEX_HOME": "", "HOME": user, "USERPROFILE": user}
-        self.assert_ok(self.run_installer(env=env))
-        self.assertTrue(os.path.isfile(os.path.join(user, ".codex", "skills", "alpha", "SKILL.md")))
+    def test_default_ignores_legacy_home_and_preserves_unrelated_skills(self):
+        old = os.path.join(self.tmp, "old home")
+        legacy = os.path.join(old, "skills", "alpha", "SKILL.md")
+        write(legacy, "legacy copy")
+        write(self.installed("other", "SKILL.md"), "other agent skill")
+        self.assert_ok(self.run_installer(env={"CODEX_HOME": old}))
+        self.assertTrue(os.path.isfile(self.installed("alpha", "SKILL.md")))
+        self.assertEqual(read(legacy), "legacy copy")
+        self.assertEqual(read(self.installed("other", "SKILL.md")), "other agent skill")
 
-    def test_relative_codex_home_resolves_against_cwd(self):
-        self.assert_ok(self.run_installer(env={"CODEX_HOME": "rel home"}))
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "rel home", "skills", "alpha", "SKILL.md")))
+    def test_relative_skills_dir_and_sibling_backup(self):
+        target = os.path.join("custom home", "extensions")
+        skill = os.path.join(self.tmp, target, "alpha", "SKILL.md")
+        write(skill, "old skill")
+        self.assert_ok(self.run_installer("--skills-dir", target, "--replace"))
+        self.assertEqual(read(skill), SKILL.format(name="alpha"))
+        backups = os.path.join(self.tmp, "custom home", "skill-backups")
+        [run] = os.listdir(backups)
+        self.assertEqual(read(os.path.join(backups, run, "alpha", "SKILL.md")), "old skill")
+        self.assertFalse(os.path.exists(self.home))
+
+    def test_empty_skills_dir_is_rejected(self):
+        self.assertEqual(self.run_installer("--skills-dir", "").returncode, 2)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "alpha")))
+
+    def test_source_tree_cannot_be_replaced(self):
+        root = os.path.join(self.repo, "skills")
+        for target in (root, os.path.join(root, "alpha", "nested")):
+            result = self.run_installer("--skills-dir", target, "--replace")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("outside the source", result.stderr)
+        self.assertEqual(os.listdir(os.path.join(root, "alpha")), ["SKILL.md"])
 
     def test_non_ascii_paths(self):
-        self.home = os.path.join(self.tmp, "codex höme 测试")
-        self.assert_ok(self.run_installer())
+        self.home = os.path.join(self.tmp, "agent höme 测试")
+        self.assert_ok(self.run_installer("--skills-dir", os.path.join(self.home, "skills")))
         self.assertTrue(os.path.isfile(self.installed("alpha", "SKILL.md")))
 
     def test_skills_path_that_is_a_file_fails_clearly(self):

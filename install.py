@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Install the skills in this repository into Codex.
-
-Copies each ``skills/<name>`` directory into ``$CODEX_HOME/skills/<name>``
-(default ``~/.codex/skills``). Works the same on Linux, macOS and native
-Windows using only the Python standard library (Python 3.9+).
-
-Rerunning is safe: unchanged skills are left alone, and copies this installer
-made earlier are updated in place. Anything else at a destination -- your own
-skill, a locally edited copy, an unknown link -- is a conflict: the installer
-changes nothing and exits 1 unless --replace is given, in which case the old
-entry is moved to ``$CODEX_HOME/skill-backups/`` first.
-"""
+"""Install agent skills in ~/.agents/skills or a directory chosen with --skills-dir."""
 
 import argparse
 import errno
@@ -22,6 +11,7 @@ import stat
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 if sys.version_info < (3, 9):
     sys.exit("install.py needs Python 3.9 or newer (found %s)." % sys.version.split()[0])
@@ -33,13 +23,6 @@ REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
 class InstallError(Exception):
     pass
-
-
-def codex_home():
-    value = os.environ.get("CODEX_HOME", "").strip()
-    if not value:
-        value = os.path.join(os.path.expanduser("~"), ".codex")
-    return os.path.abspath(os.path.expanduser(value))
 
 
 def tree_files(root):
@@ -65,7 +48,7 @@ def tree_hash(root):
 
 
 def check_skill(source, name):
-    """Fail early on a SKILL.md Codex would not load."""
+    """Check the required SKILL.md front matter before installation."""
     try:
         with open(os.path.join(source, "SKILL.md"), encoding="utf-8-sig") as handle:
             lines = handle.read().splitlines()
@@ -221,10 +204,11 @@ def put_in_place(name, staged, destination, action, backup):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Install or update this repository's skills in $CODEX_HOME/skills "
-        "(default ~/.codex/skills).")
+        description="Install or update this repository's agent skills.")
+    parser.add_argument("--skills-dir", metavar="DIR", default="~/.agents/skills",
+                        help="copy each skill directly into DIR (default: ~/.agents/skills)")
     parser.add_argument("--replace", action="store_true",
-                        help="back up conflicting entries to $CODEX_HOME/skill-backups and replace them")
+                        help="back up conflicts in a sibling skill-backups directory and replace them")
     parser.add_argument("--dry-run", action="store_true",
                         help="report what would change without changing anything")
     args = parser.parse_args(argv)
@@ -234,9 +218,14 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
 
-    home = codex_home()
-    skills_dir = os.path.join(home, "skills")
+    if not args.skills_dir.strip():
+        parser.error("--skills-dir requires a directory")
+    skills_dir = os.path.abspath(os.path.expanduser(args.skills_dir))
+    home = os.path.dirname(skills_dir)
     try:
+        source_root = Path(REPO_DIR, "skills").resolve()
+        if Path(skills_dir).resolve().is_relative_to(source_root):
+            raise InstallError("Choose a destination outside the source skills directory.")
         skills = find_skills()
         if os.path.lexists(skills_dir) and not os.path.isdir(skills_dir):
             raise InstallError("%s exists but is not a directory." % skills_dir)
@@ -301,7 +290,7 @@ def main(argv=None):
             except OSError as error:
                 print("Warning: could not remove temporary directory %s: %s" % (work_dir, error),
                       file=sys.stderr)
-        print("Start a new Codex session to load new or updated skills.")
+        print("Reload skills or restart your agent if needed.")
         return 0
     except (OSError, InstallError) as error:
         print("Install failed: %s" % error, file=sys.stderr)
